@@ -1,0 +1,76 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#101713">
+    <title>PitchPoint | Cricket Statistics</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+    <header class="topbar">
+        <a href="/" class="brand">
+            <span class="brand-icon">P</span>
+            <span>pitch<span class="brand-highlight">point</span></span>
+        </a>
+        <span class="header-label">CRICKET STATISTICS</span>
+    </header>
+
+    <main>
+        <section class="hero">
+            <div class="eyebrow">
+                <span class="live-dot"></span>
+                YOUR CRICKET DATA HUB
+            </div>
+
+            <h1>Every player.<br><span>Every number.</span></h1>
+
+            <p class="hero-description">
+                Explore cricket statistics across all three international formats.
+            </p>
+
+            <form id="searchForm" class="search-form">
+                <div class="search-input-wrap">
+                    <span class="search-icon">⌕</span>
+                    <input
+                        type="text"
+                        id="playerInput"
+                        placeholder="Search a cricket player..."
+                        autocomplete="off"
+                        required
+                    >
+                    <button type="submit" id="searchButton">
+                        Search <span>→</span>
+                    </button>
+                </div>
+            </form>
+
+            <p class="search-hint">Try a player name, e.g. Babar Azam or Virat Kohli</p>
+        </section>
+
+        <section id="messageArea" class="message-area" aria-live="polite"></section>
+
+        <section id="resultsSection" class="results-section" hidden>
+            <div class="player-heading">
+                <div>
+                    <span class="section-label">PLAYER PROFILE</span>
+                    <h2 id="playerName">Player Name</h2>
+                    <p id="playerId" class="player-id"></p>
+                </div>
+                <span class="profile-tag">INTERNATIONAL</span>
+            </div>
+
+            <div id="statsContainer" class="stats-grid"></div>
+        </section>
+
+        <footer>
+            <span> PITCHPOINT </span>
+            <span>Cricket statistics, made simple.</span>
+        </footer>
+    </main>
+
+    <script src="/script.js"></script>
+</body>
+</html>
