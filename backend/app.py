@@ -137,9 +137,7 @@ def search_player():
 
 
 if ON_CLOUDFLARE:
-    class Default(WorkerEntrypoint):
-        async def fetch(self, req):
-            return await wsgi.entrypoint(app).fetch(req, self.env)
+    Default = wsgi.entrypoint(app)
 
 
 if __name__ == "__main__":
