@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "pitchpoint-cricket-statistics-system",
   "main": "../backend/app.py",
   "compatibility_date": "2026-09-01",
