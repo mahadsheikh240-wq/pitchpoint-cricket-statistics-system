@@ -21,11 +21,20 @@ app = Flask(
     static_url_path=""
 )
 
+_cf_env = None
+
 
 def query_all(sql, params=()):
     """Run a SELECT query on Cloudflare D1 (live) or SQLite (local)."""
     if ON_CLOUDFLARE:
-        env = request.environ["cloudflare.env"]
+        env = (
+            _cf_env
+            or request.environ.get("env")
+            or request.environ.get("cloudflare.env")
+        )
+        if env is None or not hasattr(env, "DB"):
+            raise RuntimeError("Cloudflare D1 binding 'DB' not found in env.")
+
         stmt = env.DB.prepare(sql)
         if params:
             stmt = stmt.bind(*params)
@@ -133,11 +142,15 @@ def search_player():
 
     except Exception as error:
         print("Database error:", error)
-        return jsonify({"error": "A database error occurred."}), 500
+        return jsonify({"error": str(error)}), 500
 
 
 if ON_CLOUDFLARE:
-    Default = wsgi.entrypoint(app)
+    class Default(WorkerEntrypoint):
+        async def fetch(self, req):
+            global _cf_env
+            _cf_env = self.env
+            return await wsgi.fetch(app, req, self.env)
 
 
 if __name__ == "__main__":
