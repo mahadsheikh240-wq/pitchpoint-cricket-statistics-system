@@ -1,0 +1,18 @@
+﻿{
+  "name": "pitchpoint-cricket-statistics-system",
+  "main": "../backend/app.py",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["python_workers"],
+  "assets": {
+    "directory": "../frontend",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "pitchpoint-db",
+      "database_id": "911b6545-8c91-4d9c-af9e-f2ddb5904a0e"
+    }
+  ]
+}
