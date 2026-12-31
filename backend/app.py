@@ -47,6 +47,43 @@ def query_all(sql, params=()):
         return [dict(row) for row in conn.execute(sql, params).fetchall()]
 
 
+def find_player(players, search):
+    """Return (player, suggestions). Open a player only when it is safe."""
+    search = " ".join(search.casefold().split())
+    names = {p["player_name"].casefold(): p for p in players}
+
+    # 1. Exact name (capital letters do not matter)
+    if search in names:
+        return names[search], []
+
+    # 2. Part of a name, such as "kohli" or "babar"
+    partial = [p for name, p in names.items() if search in name]
+    if len(partial) == 1:
+        return partial[0], []
+    if partial:
+        return None, partial[:10]
+
+    # 3. Same last name and first letter: "virat kohli" -> "V Kohli"
+    words = search.split()
+    found = [
+        name for name in names
+        if len(words) > 1
+        and name.split()[-1] == words[-1]
+        and name[0] == words[0][0]
+    ]
+
+    # 4. Spelling mistakes in the full name
+    found += get_close_matches(search, list(names), n=5, cutoff=0.70)
+
+    # 5. Spelling mistakes in the last name
+    last_names = {name.split()[-1] for name in names}
+    close = get_close_matches(words[-1], list(last_names), n=3, cutoff=0.75)
+    found += [name for name in names if name.split()[-1] in close]
+
+    # Remove repeats. These are only suggestions, the user picks one.
+    return None, [names[name] for name in dict.fromkeys(found)][:5]
+
+
 @app.route("/")
 def home():
     return send_from_directory(FRONTEND_DIR, "index.html")
@@ -66,56 +103,13 @@ def search_player():
             FROM players
         """)
 
-        # Exact match
-        player = next(
-            (
-                p for p in players
-                if p["player_name"].casefold() == player_name.casefold()
-            ),
-            None
-        )
+        player, suggestions = find_player(players, player_name)
 
-        # Partial match
-        if not player:
-            matches = [
-                p for p in players
-                if player_name.casefold() in p["player_name"].casefold()
-            ]
-
-            if len(matches) > 1:
-                return jsonify({
-                    "message": "Multiple players found.",
-                    "matches": [dict(p) for p in matches[:10]]
-                })
-
-            if len(matches) == 1:
-                player = matches[0]
-
-        # Spelling correction / fuzzy matching
-        if not player:
-            names = [p["player_name"] for p in players]
-
-            close_names = get_close_matches(
-                player_name,
-                names,
-                n=5,
-                cutoff=0.60
-            )
-
-            if len(close_names) > 1:
-                return jsonify({
-                    "message": "Did you mean one of these players?",
-                    "matches": [
-                        dict(p) for p in players
-                        if p["player_name"] in close_names
-                    ]
-                })
-
-            if len(close_names) == 1:
-                player = next(
-                    p for p in players
-                    if p["player_name"] == close_names[0]
-                )
+        if suggestions:
+            return jsonify({
+                "message": "Did you mean one of these players?",
+                "matches": suggestions
+            })
 
         if not player:
             return jsonify({
@@ -142,7 +136,7 @@ def search_player():
 
     except Exception as error:
         print("Database error:", error)
-        return jsonify({"error": str(error)}), 500
+        return jsonify({"error": "Something went wrong. Please try again."}), 500
 
 
 if ON_CLOUDFLARE:
@@ -154,4 +148,4 @@ if ON_CLOUDFLARE:
 
 
 if __name__ == "__main__":
-    app.run(debug=True)
+    app.run(debug=False)
