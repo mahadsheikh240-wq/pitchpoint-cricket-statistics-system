@@ -3,11 +3,18 @@ import os
 import time
 import sqlite3
 import requests
+from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv()
+# Get the directory containing this Python file
+BASE_DIR = Path(__file__).resolve().parent
 
-DB_NAME = "pitchpoint.db"
+# Load API keys from data_extraction/.env
+load_dotenv(BASE_DIR / ".env")
+
+# Database location: database/pitchpoint.db
+DB_NAME = BASE_DIR.parent / "database" / "pitchpoint.db"
+
 URL = "https://api.cricketdatabase.com/v1/players/{}/stats"
 
 FORMATS = ["test", "odi", "t20i"]
@@ -243,9 +250,6 @@ def main():
                 if not saved:
                     failed += 1
                     print(f"Could not save: {player_name}")
-
-                if not unavailable_keys and index < total:
-                    pass
 
             print("\n========== SUMMARY ==========")
             print("Total players:", total)
