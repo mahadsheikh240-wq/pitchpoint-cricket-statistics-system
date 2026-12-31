@@ -1,4 +1,3 @@
-
 import os
 import time
 import sqlite3
@@ -18,6 +17,9 @@ DB_NAME = BASE_DIR.parent / "database" / "pitchpoint.db"
 URL = "https://api.cricketdatabase.com/v1/players/{}/stats"
 
 FORMATS = ["test", "odi", "t20i"]
+
+# Fetch a player again after this many days
+REFRESH_DAYS = 7
 
 API_KEYS = [
     os.getenv("CRICKET_API_KEY_1"),
@@ -87,8 +89,11 @@ def save_statistics(conn, player_id, data):
         if matches is None:
             matches = bowling.get("matches")
 
-        conn.execute("""
-            INSERT OR REPLACE INTO player_statistics (
+        # If the API sends nothing, do not erase the old values
+        action = "REPLACE" if batting or bowling else "IGNORE"
+
+        conn.execute(f"""
+            INSERT OR {action} INTO player_statistics (
                 player_id,
                 format,
                 matches,
@@ -131,16 +136,17 @@ def save_statistics(conn, player_id, data):
         ))
 
 
-def is_already_saved(conn, player_id):
-    """Check whether all three format records are saved."""
+def is_recently_updated(conn, player_id):
+    """Check whether this player was fetched in the last few days."""
 
     result = conn.execute("""
-        SELECT COUNT(*), COUNT(data_through)
-        FROM player_statistics
+        SELECT 1
+        FROM update_log
         WHERE player_id = ?
-    """, (player_id,)).fetchone()
+          AND updated_at > datetime('now', ?)
+    """, (player_id, f"-{REFRESH_DAYS} days")).fetchone()
 
-    return result[0] == 3 and result[1] == 3
+    return result is not None
 
 
 def main():
@@ -152,6 +158,14 @@ def main():
 
     try:
         with sqlite3.connect(DB_NAME) as conn:
+
+            # Remembers when each player was last fetched
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS update_log (
+                    player_id TEXT PRIMARY KEY,
+                    updated_at TEXT NOT NULL
+                )
+            """)
 
             players = conn.execute("""
                 SELECT player_id, player_name
@@ -165,7 +179,7 @@ def main():
 
             for index, (player_id, player_name) in enumerate(players, 1):
 
-                if is_already_saved(conn, player_id):
+                if is_recently_updated(conn, player_id):
                     skipped += 1
                     print(f"[{index}/{total}] Skipped: {player_name}")
                     continue
@@ -232,6 +246,11 @@ def main():
                             )
 
                         save_statistics(conn, player_id, data)
+                        conn.execute(
+                            "INSERT OR REPLACE INTO update_log "
+                            "VALUES (?, datetime('now'))",
+                            (player_id,)
+                        )
                         conn.commit()
 
                         successful += 1
@@ -254,7 +273,7 @@ def main():
             print("\n========== SUMMARY ==========")
             print("Total players:", total)
             print("Successfully processed:", successful)
-            print("Already complete:", skipped)
+            print("Recently updated:", skipped)
             print("Failed:", failed)
 
             print(
