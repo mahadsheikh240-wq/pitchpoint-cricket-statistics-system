@@ -222,6 +222,12 @@ def make_row(player_id, fmt, t, date):
         bowl(t["fives"]), date, None)
 
 
+def best_name(short, full):
+    """Use the long name only when the short one has initials, like "RG"."""
+    first = short.split()[0]
+    return full if full and first.isupper() else short
+
+
 def unique_names(names, teams, totals):
     """The most experienced player keeps the plain name.
     Others with the same name get their country added."""
@@ -307,7 +313,7 @@ def insert(db, table, rows):
 
 
 def save(db, names, full, teams, totals, done, last_date):
-    shown = unique_names({i: full.get(i) or names[i] for i in names},
+    shown = unique_names({i: best_name(names[i], full.get(i)) for i in names},
                          teams, totals)
 
     for table in ("player_statistics", "players", "people",

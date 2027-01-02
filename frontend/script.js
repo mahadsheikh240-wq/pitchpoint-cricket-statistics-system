@@ -99,8 +99,6 @@ function displayPlayer(data) {
     document.getElementById("playerName").textContent =
         data.player_name;
 
-    document.getElementById("playerId").textContent =
-        `Player ID: ${data.player_id}`;
 
     const statistics = data.statistics || [];
 
