@@ -238,10 +238,13 @@ def unique_names(names, teams, totals):
     result, used = {}, set()
     for player_id in sorted(names, key=lambda i: (-played.get(i, 0), i)):
         name = names[player_id]
-        if name in used and player_id in teams:
-            name = f"{name} ({teams[player_id]})"
         if name in used:
-            name = f"{name} [{player_id[:4]}]"
+            country = teams.get(player_id, "other")
+            label, number = f"{name} ({country})", 2
+            while label in used:
+                label = f"{name} ({country} {number})"
+                number += 1
+            name = label
         used.add(name)
         result[player_id] = name
     return result
@@ -313,8 +316,12 @@ def insert(db, table, rows):
 
 
 def save(db, names, full, teams, totals, done, last_date):
-    shown = unique_names({i: best_name(names[i], full.get(i)) for i in names},
-                         teams, totals)
+    # The website lists only players who have Test, ODI or T20I stats.
+    # Everyone else stays saved in the "people" table.
+    listed = {player_id for player_id, _ in totals}
+    shown = unique_names(
+        {i: best_name(names[i], full.get(i)) for i in names if i in listed},
+        teams, totals)
 
     for table in ("player_statistics", "players", "people",
                   "totals", "matches_done"):
@@ -323,7 +330,7 @@ def save(db, names, full, teams, totals, done, last_date):
     insert(db, "players", shown.items())
     insert(db, "player_statistics",
            (make_row(p, f, totals.get((p, f)), last_date)
-            for p in names for f in FORMATS))
+            for p in shown for f in FORMATS))
     insert(db, "people",
            ((i, names[i], full.get(i), teams.get(i)) for i in names))
     rows = []
@@ -340,7 +347,7 @@ def save(db, names, full, teams, totals, done, last_date):
 
 def update(db, full_run):
     names, full, teams, totals, done, last_date = load(db)
-    old_players = db.execute("SELECT COUNT(*) FROM players").fetchone()[0]
+    old_players = db.execute("SELECT COUNT(*) FROM people").fetchone()[0]
     if full_run:
         names, full_new, teams, totals, done, last_date = {}, {}, {}, {}, set(), ""
 
@@ -371,7 +378,7 @@ def update(db, full_run):
         print("Could not get full names:", error)
 
     save(db, names, full, teams, totals, done, last_date)
-    print(f"Done: {new_matches} new matches, {len(names)} players, "
+    print(f"Done: {new_matches} new matches, {len(names)} people, "
           f"up to {last_date}")
 
 
