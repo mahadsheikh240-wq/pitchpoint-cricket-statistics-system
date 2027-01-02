@@ -10,6 +10,7 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+import time
 import urllib.parse
 import urllib.request
 import zipfile
@@ -34,12 +35,29 @@ NOT_OUT = {"retired hurt", "retired not out"}
 # ---------- Step 1: download ----------
 def download(url, folder):
     path = Path(folder) / "matches.zip"  # temporary, deleted after the run
-    print("Downloading", url.split("/")[-1])
-    request = urllib.request.Request(url, headers={"User-Agent": "pitchpoint"})
-    with urllib.request.urlopen(request, timeout=120) as response:
-        with open(path, "wb") as file:
-            shutil.copyfileobj(response, file)
-    return path
+    print("Downloading", url.split("/")[-1], flush=True)
+    problem = ""
+
+    # The website sometimes sends something else, so try a few times
+    for attempt in range(1, 5):
+        try:
+            request = urllib.request.Request(url, headers={
+                "User-Agent": "pitchpoint-student-project/1.0"})
+            with urllib.request.urlopen(request, timeout=120) as response:
+                with open(path, "wb") as file:
+                    shutil.copyfileobj(response, file)
+            if zipfile.is_zipfile(path):
+                return path
+            start = path.read_bytes()[:200]
+            problem = f"got {path.stat().st_size} bytes, not a zip: {start}"
+        except OSError as error:
+            problem = str(error)
+
+        print(f"Attempt {attempt} failed: {problem}", flush=True)
+        if attempt < 4:
+            time.sleep(attempt * 30)
+
+    sys.exit("Download failed. Database was not changed. Try again later.")
 
 
 # ---------- Full names: "RG Sharma" becomes "Rohit Sharma" ----------
