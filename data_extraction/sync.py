@@ -204,17 +204,19 @@ def make_row(player_id, fmt, t, date):
         bowl(t["fives"]), date, None)
 
 
-def unique_names(names, teams):
-    """Two players can share a name, so add the country to tell them apart."""
-    count = {}
-    for name in names.values():
-        count[name] = count.get(name, 0) + 1
+def unique_names(names, teams, totals):
+    """The most experienced player keeps the plain name.
+    Others with the same name get their country added."""
+    played = {}
+    for (player_id, _), total in totals.items():
+        played[player_id] = played.get(player_id, 0) + total["matches"]
+
     result, used = {}, set()
-    for player_id, name in names.items():
-        if count[name] > 1 and player_id in teams:
+    for player_id in sorted(names, key=lambda i: (-played.get(i, 0), i)):
+        name = names[player_id]
+        if name in used and player_id in teams:
             name = f"{name} ({teams[player_id]})"
-        if name in used or (count[names[player_id]] > 1
-                            and player_id not in teams):
+        if name in used:
             name = f"{name} [{player_id[:4]}]"
         used.add(name)
         result[player_id] = name
@@ -287,7 +289,8 @@ def insert(db, table, rows):
 
 
 def save(db, names, full, teams, totals, done, last_date):
-    shown = unique_names({i: full.get(i) or names[i] for i in names}, teams)
+    shown = unique_names({i: full.get(i) or names[i] for i in names},
+                         teams, totals)
 
     for table in ("player_statistics", "players", "people",
                   "totals", "matches_done"):
